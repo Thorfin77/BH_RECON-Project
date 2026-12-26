@@ -1,12 +1,19 @@
 import argparse
+import os
+import sys
 import time
 from colorama import Fore, Style, init
 
-from subdomains_opt import subdomain_enumeration
-from hidden_directories_opt import hidden_dirs
-from Links_extraction_opt import all_links
+from bh_recon.subdomains import subdomain_enumeration
+from bh_recon.hidden_directories import hidden_dirs
+from bh_recon.links_extraction import all_links
 
 init(autoreset=True)
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
 # -----------------------------
@@ -160,8 +167,10 @@ def links_(args):
         ],
     )
 
-    all_links(args.url, args.domain, args.time)
-    success("Link extraction completed")
+    if all_links(args.url, args.domain, args.time):
+        success("Link extraction completed")
+    else:
+        error("No links extracted or link extraction failed")
 
 
 def positive_int(value):
@@ -185,8 +194,8 @@ def main():
         formatter_class=argparse.RawTextHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  BH_Recon sub   -u https://example.com -f subdomains.txt -th 40 -t 90\n"
-            "  BH_Recon dirs  -u https://example.com -f dirs.txt -th 50 -t 120\n"
+            "  BH_Recon sub   -u https://example.com -th 40 -t 90\n"
+            "  BH_Recon dirs  -u https://example.com -th 50 -t 120\n"
             "  BH_Recon links -u https://example.com -d example.com -t 120"
         ),
     )
@@ -205,7 +214,16 @@ def main():
     sub.add_argument("-u", "--url", type=str, required=True)
     sub.add_argument("-th", "--threads", type=positive_int, default=25)
     sub.add_argument("-t", "--time", type=positive_int, default=80)
-    sub.add_argument("-f", "--file", required=True, help="Wordlist path")
+    sub.add_argument(
+        "-f",
+        "--file",
+        default=os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "wordlists",
+            "subdomains-top1million-5000.txt"
+        ),
+        help="Wordlist path (default: subdomains-top1million-5000.txt)"
+    )
 
     sub.set_defaults(func=subdomain_enum)
 
@@ -222,7 +240,16 @@ def main():
     dirs.add_argument("-u", "--url", type=str, required=True)
     dirs.add_argument("-th", "--threads", type=positive_int, default=40)
     dirs.add_argument("-t", "--time", type=positive_int, default=120)
-    dirs.add_argument("-f", "--file", required=True, help="Wordlist path")
+    dirs.add_argument(
+        "-f",
+        "--file",
+        default=os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "wordlists",
+            "common.txt"
+        ),
+        help="Wordlist path (default: common.txt)"
+    )
 
     dirs.set_defaults(func=vhidden_dirs)
 

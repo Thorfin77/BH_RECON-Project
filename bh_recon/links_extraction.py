@@ -1,12 +1,25 @@
 from playwright.sync_api import sync_playwright
 import time
-from searching_file import search_file
 import sys
 import os
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 # Handle The exceptions
 # Test
 # Time Management in The Command Line
+
+
+def search_file(file_path, value):
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip() == value:
+                    return True
+    except FileNotFoundError:
+        pass
+    return False
 
 
 def Found_socials(social_media, link):
@@ -19,17 +32,24 @@ def Found_socials(social_media, link):
 def get_links(page, link, domain, start_time, MAX_TIME):
     
     all_links_found = []
-    f = open("links.txt", "a")
     social_media = ["Facebook", "Twitter", "TikTok", "YouTube", "linkedin", "Reddit", "Pinterest", "play.google", "microsoft"]
 
     # ⏱ Time check
     if time.monotonic() - start_time > MAX_TIME:
         print(" Time limit reached. Exiting...")
-        f.close()
         sys.exit(0)
 
+    f = open("links.txt", "a", encoding="utf-8")
+
+    if domain in str(link):
+        if not(Found_socials(social_media, link)):
+            if search_file("links.txt", link) == False:
+                print(f"[+] Found: {link}")
+                f.write(link+"\n")
+                all_links_found.append(link)
+
     try:
-        page.goto(link, timeout=10000)
+        page.goto(link, timeout=10000, wait_until="domcontentloaded")
     except:
         pass
     else:
@@ -65,15 +85,15 @@ def all_links(Url, domain, MAX_TIME):
         First_links = []
 
         try:
-            if "links.txt" in os.listdir():
+            if os.path.exists("links.txt"):
                 os.remove("links.txt")
-        except FileExistsError as file:
+        except OSError as file:
             print(f"File Error {file}")
 
         with sync_playwright() as pr:
             browser = pr.chromium.launch(headless=True)
             page = browser.new_page()
-            page.goto(Url)
+            page.goto(Url, timeout=10000, wait_until="domcontentloaded")
 
             links = page.eval_on_selector_all("a", "element => element.map(el=>el.href)")
             First_links.extend(links)
@@ -109,4 +129,5 @@ def all_links(Url, domain, MAX_TIME):
             return False
 
     except Exception as e:
-        return e
+        print(f"Error: {e}")
+        return False

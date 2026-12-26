@@ -1,166 +1,230 @@
-# BH_RECON-Project
-Offensive Web Recon Tool
-# 🕵️‍♂️ BH_RECON Project
+# BH_RECON Project
 
-> Offensive Web Reconnaissance Tool for Bug Bounty Hunters 🔥
+> Offensive web reconnaissance CLI for bug bounty hunters and security researchers.
 
----
+BH_RECON automates three common reconnaissance tasks:
 
-## 🚀 Overview
+- **Link extraction** — crawl a target website and collect unique internal links.
+- **Subdomain enumeration** — discover subdomains using DNS resolution and HTTP analysis.
+- **Hidden directory discovery** — brute-force paths and directories with wordlists.
 
-**BH_RECON** is a Python-based reconnaissance tool designed for bug bounty hunters and security researchers.
-
-It automates key recon tasks such as:
-
-* 🔎 Crawling internal links
-* 🌐 Subdomain enumeration
-* 📂 Hidden directory discovery
-
-Built with performance, threading, and time-controlled execution in mind.
+The tool is built around Python threads and time-limited scans so each module can run efficiently and stop cleanly when its time budget is reached.
 
 ---
 
-## ⚙️ Features
+## Features
 
-### 🔗 Link Crawling
+### Link Extraction
+- Headless browser crawling with Playwright
+- Extracts all `<a>` links from the target page
+- Filters links by the target domain
+- Filters out common social media domains
+- Removes duplicates
+- Saves results to `links.txt`
 
-* Extracts internal links from a target website
-* Filters out social media links
-* Avoids duplicates
-* Saves results to `links.txt`
+### Subdomain Enumeration
+- DNS-based discovery using `dnspython`
+- Wildcard DNS detection
+- Wildcard HTTP response hashing (SHA-256)
+- Content length, status code, header, and body comparison
+- Confidence scoring for each result
+- Multi-threaded scanning with a configurable time limit
+- Default wordlist: `wordlists/subdomains-top1million-5000.txt`
 
----
-
-### 🌍 Subdomain Enumeration
-
-* DNS-based discovery
-* Wildcard detection
-* Response hashing (SHA-256)
-* Confidence scoring system
-* Multi-threaded scanning
-
----
-
-### 📁 Hidden Directory Discovery
-
-* Brute-force directories using wordlists
-* CDN & wildcard detection
-* Response comparison (hash + headers)
-* Thread-optimized for speed
-
----
-
-## 🧠 Tech Stack
-
-* Python 3   version(3.11)
-* Playwright (for browser automation)
-* Requests (HTTP handling)
-* DNS Resolver
-* ThreadPoolExecutor (parallel execution)
+### Hidden Directory Discovery
+- Wordlist-based path brute forcing
+- Main-page and wildcard/soft-404 response detection
+- SHA-256 body hashing and header/content-length comparison
+- Redirect-safe wildcard probing
+- Multi-threaded scanning with a configurable time limit
+- Default wordlist: `wordlists/common.txt`
 
 ---
 
-## 📦 Installation
+## Tech Stack
+
+- Python 3.9+ (tested with Python 3.14)
+- Playwright (headless Chromium)
+- Requests
+- dnspython
+- colorama
+- `ThreadPoolExecutor` for parallel execution
+
+---
+
+## Project Structure
+
+```text
+BH_RECON-Project/
+├── main_app.py                     # CLI entry point
+├── bh_recon/
+│   ├── __init__.py
+│   ├── links_extraction.py         # Link crawling module
+│   ├── subdomains.py               # Subdomain enumeration module
+│   └── hidden_directories.py       # Hidden directory scanner module
+├── wordlists/
+│   ├── common.txt                  # Default directory wordlist
+│   └── subdomains-top1million-5000.txt
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Installation
 
 ```bash
-git clone https://github.com/your-username/BH_RECON-Project.git
+git clone https://github.com/Thorfin77/BH_RECON-Project.git
 cd BH_RECON-Project
+```
+
+Create and activate a virtual environment (recommended):
+
+```bash
+python -m venv .venv
+```
+
+Windows:
+
+```powershell
+.venv\Scripts\activate
+```
+
+Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and the Playwright browser:
+
+```bash
 pip install -r requirements.txt
+playwright install chromium
 ```
 
-### Install Playwright browsers:
+---
+
+## Usage
+
+Show the CLI help:
 
 ```bash
-playwright install
+python main_app.py --help
 ```
 
----
-
-## 🛠 Usage
-
-### 🔗 Crawl Links
+### Subdomain Enumeration
 
 ```bash
-python main.py
+python main_app.py sub -u https://example.com
 ```
+
+With custom options:
+
+```bash
+python main_app.py sub -u https://example.com -th 40 -t 90 -f wordlists/subdomains-top1million-5000.txt
+```
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `-u`, `--url` | Target URL (required) | — |
+| `-th`, `--threads` | Number of worker threads | `25` |
+| `-t`, `--time` | Maximum scan time in seconds | `80` |
+| `-f`, `--file` | Wordlist path | `wordlists/subdomains-top1million-5000.txt` |
+
+### Hidden Directory Discovery
+
+```bash
+python main_app.py dirs -u https://example.com
+```
+
+With custom options:
+
+```bash
+python main_app.py dirs -u https://example.com -th 50 -t 120 -f wordlists/common.txt
+```
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `-u`, `--url` | Target URL (required) | — |
+| `-th`, `--threads` | Number of worker threads | `40` |
+| `-t`, `--time` | Maximum scan time in seconds | `120` |
+| `-f`, `--file` | Wordlist path | `wordlists/common.txt` |
+
+### Link Extraction
+
+```bash
+python main_app.py links -u https://example.com -d example.com -t 120
+```
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `-u`, `--url` | Starting URL (required) | — |
+| `-d`, `--domain` | Domain used to filter internal links (required) | — |
+| `-t`, `--time` | Maximum crawl time in seconds | `120` |
+
+Extracted links are written to `links.txt` in the current working directory.
 
 ---
 
-### 🌍 Subdomain Enumeration
+## Python API
+
+The modules can also be imported directly:
 
 ```python
-subdomain_enumeration(URL, threads, max_time, wordlist)
+from bh_recon.subdomains import subdomain_enumeration
+from bh_recon.hidden_directories import hidden_dirs
+from bh_recon.links_extraction import all_links
+
+# Subdomain enumeration
+subdomain_enumeration("https://example.com", threads=25, max_time=80)
+
+# Hidden directory scan
+hidden_dirs("https://example.com", threads=40, max_time=120)
+
+# Link extraction
+all_links("https://example.com", "example.com", 120)
 ```
 
----
-
-### 📂 Hidden Directories
-
-```python
-hidden_dirs(url, threads, max_time, wordlist)
-```
+The `file_path` argument is optional for both `subdomain_enumeration` and `hidden_dirs`; when omitted, the bundled default wordlists are used.
 
 ---
 
-## ⏱ Time Management
+## How It Works
 
-Each module supports a **MAX_TIME** parameter:
+### Link Extraction
+A headless Chromium page is opened with Playwright and all anchor links are collected from each visited page. Links outside the target domain and social media links are ignored. New internal links are appended to the crawl queue and unique results are saved to `links.txt`.
 
-* Prevents long scans
-* Automatically stops execution when time limit is reached
+### Subdomain Enumeration
+Each candidate from the wordlist is resolved through DNS. When a wildcard DNS record exists, the resolved IP addresses are compared against the wildcard addresses and the wildcard HTTP response body is hashed. Valid results are scored using DNS and HTTP signals, including status code, content length, and response headers.
 
----
-
-## 🧪 Example
-
-```python
-hidden_dirs(
-    url="https://example.com",
-    threads=50,
-    max_time=120,
-    file_path="wordlists/common.txt"
-)
-```
+### Hidden Directory Discovery
+The target root page and a random non-existent path are fetched first to establish baseline content hashes. Every wordlist entry is then requested and compared against those baselines. Responses matching the main page or the wildcard response are ignored, which reduces false positives from custom 404 pages and soft-404 behavior.
 
 ---
 
-## ⚠️ Disclaimer
+## Roadmap
 
-This tool is created for **educational and ethical purposes only**.
-
-* Do NOT use against systems without permission
-* The author is NOT responsible for misuse
-
----
-
-## 📌 Roadmap
-
-* [ ] Add CLI interface
-* [ ] JSON output support
-* [ ] Proxy support
-* [ ] Rate limiting control
-* [ ] Better error handling
+- [x] CLI interface
+- [x] Default bundled wordlists
+- [ ] JSON output support
+- [ ] Proxy support
+- [ ] Rate limiting control
+- [ ] Additional error handling and logging
 
 ---
 
-## 👨‍💻 Author
+## Disclaimer
 
-* GitHub: BH_UNKNOWN
+This tool is intended for **educational and ethical purposes only**.
 
----
-
-## ⭐ Support
-
-If you like this project:
-
-👉 Star the repo
-👉 Share with other hunters
-👉 Contribute improvements
+- Do **not** use it against systems without explicit permission.
+- The author is **not** responsible for any misuse or damage caused by this tool.
 
 ---
 
-## 🔥 Final Note
+## Author
 
-> Recon is where bugs are born. Master recon → master bug bounty.
-
----
+- GitHub: [Thorfin77](https://github.com/Thorfin77)
+- Project: [BH_RECON-Project](https://github.com/Thorfin77/BH_RECON-Project)
